@@ -12,8 +12,8 @@ import 'zeppelin-solidity/contracts/lifecycle/Pausable.sol';
 contract CPCrowdsale is CappedCrowdsale, FinalizableCrowdsale, Pausable {
     using SafeMath for uint256;
 
-    DPIcoWhitelist private aw;
-    Tiers private at;
+    DPIcoWhitelist private whitelistContract;
+    Tiers private tiersContract;
     mapping (address => bool) private hasPurchased; // has whitelist address purchased already
     uint256 public whitelistEndTime;
     uint256 public maxWhitelistPurchaseWei;
@@ -30,13 +30,13 @@ contract CPCrowdsale is CappedCrowdsale, FinalizableCrowdsale, Pausable {
         token.mint(_stakingWallet, 11615867 * (10 ** 18));
         token.mint(_privateSaleWallet, 36000000 * (10 ** 18));
 
-        aw = DPIcoWhitelist(_whitelistContract);
-        require (aw.numUsers() > 0);
-        at = Tiers(_tiersContract);
+        whitelistContract = DPIcoWhitelist(_whitelistContract);
+        require (whitelistContract.numUsers() > 0);
+        tiersContract = Tiers(_tiersContract);
         whitelistEndTime = _whitelistEndTime;
         openWhitelistEndTime = _openWhitelistEndTime;
         weiRaised = 18000 ether; // 18K ether was sold during presale
-        maxWhitelistPurchaseWei = (cap.sub(weiRaised)).div(aw.numUsers());
+        maxWhitelistPurchaseWei = (cap.sub(weiRaised)).div(whitelistContract.numUsers());
     }
 
     // Public functions
@@ -52,7 +52,7 @@ contract CPCrowdsale is CappedCrowdsale, FinalizableCrowdsale, Pausable {
 
         hasPurchased[beneficiary] = true;
 
-        uint256 tokens = at.calculateTokens(weiAmount, weiRaised);
+        uint256 tokens = tiersContract.calculateTokens(weiAmount, weiRaised);
         weiRaised = weiRaised.add(weiAmount);
         token.mint(beneficiary, tokens);
         TokenPurchase(msg.sender, beneficiary, weiAmount, tokens);
@@ -72,7 +72,7 @@ contract CPCrowdsale is CappedCrowdsale, FinalizableCrowdsale, Pausable {
     function finalization() internal {
         uint256 remainingWei = cap.sub(weiRaised);
         if (remainingWei > 0) {
-            uint256 remainingDevTokens = at.calculateTokens(remainingWei, weiRaised);
+            uint256 remainingDevTokens = tiersContract.calculateTokens(remainingWei, weiRaised);
             token.mint(wallet, remainingDevTokens);
         }
         CPToken(token).endSale();
@@ -99,7 +99,7 @@ contract CPCrowdsale is CappedCrowdsale, FinalizableCrowdsale, Pausable {
     // can't override `validPurchase` because need to pass additional values
     function openWhitelistValidPurchase(address buyer, address beneficiary) private constant returns (bool) {
         bool buyerIsBeneficiary = buyer == beneficiary;
-        bool signedup = aw.isSignedUp(beneficiary);
+        bool signedup = whitelistContract.isSignedUp(beneficiary);
         return (buyerIsBeneficiary && signedup);
     }
 
